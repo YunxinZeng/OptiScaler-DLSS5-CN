@@ -1,0 +1,13 @@
+﻿Skynizz OptiScaler-DLSS5 v1.3.0 简体中文版  |  Windows x64
+关闭游戏后操作。仅用于允许第三方图形插件的游戏，避免用于联网反作弊环境。
+
+1. 双击 CHECK.bat，将实际游戏 EXE 或其所在文件夹拖入窗口，按回车。此步骤只检查，不安装。
+2. 双击 INSTALL.bat，同样选择游戏目录。请保留安装器目录，不要在这里改名 DLL。
+3. 在游戏中使用 DirectX 12、开启 DLSS，按 Insert 打开 DLSS 5 页面。运行状态见游戏目录下 OptiScaler.log。
+4. 退出游戏，双击 UNINSTALL.bat，选择同一目录。卸载会移除安装器创建的配置，若手动调过参数请先备份 OptiScaler.ini。已有的游戏模型与本机 RHI 缓存会保留。
+
+需要 Python 3.8 或更高版本、兼容的 RTX 显卡、NVIDIA 驱动及 Windows x64 运行库。
+模型请从有权使用的本地副本取得。安装器会检查游戏目录和 %LOCALAPPDATA%\RHI\DLSS-NR\版本号\nvngx_dlssnr.dll，优先选择签名有效的新版本。找不到时继续搜索本地游戏库与 NGX 等目录，或按提示拖入模型。不会下载模型。
+已验证版本 310.9.16.0。若签名无效或摘要不匹配，请更换原始文件。不要改名使用 nvngx_dlssd.dll（光线重建）或 nvngx.dll_dlssnr.dll（随附的转发库）。
+安装预设沿用 Skynizz v1.3.0 发布包。已有同类插件可能冲突，请先核实。请勿将 NVIDIA 模型打入公开分发包。
+旧入口 setup_windows.bat 与 Remove_OptiScaler.bat 分别对应安装与卸载。旧版手动部署未登记的文件不会自动删除。
