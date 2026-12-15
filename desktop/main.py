@@ -37,7 +37,7 @@ class App:
         self.busy=""
         self.page=0
         self.buttons=[]
-        self.status="选择游戏主程序后即可检测依赖"
+        self.status="首次使用，请先到「模型检测」选择模型来源"
         self.error=False
         self.release=None
         self.progress=0
@@ -72,7 +72,8 @@ class App:
         root.after(180,self.initial)
     def initial(self):
         cache=Path(os.environ["LOCALAPPDATA"])/"RHI/DLSS-NR"
-        if not self.busy and (self.game or cache.is_dir()):self.check(False)
+        if not self.busy and not self.verified and (self.game or cache.is_dir()):self.check(False)
+        elif not self.busy and not self.verified:self.switch(1)
     def p(self,x):return int(round(x*self.s))
     def box(self,x,y,w,h,color=CARD,r=14,border=None):
         a,b,c,d=map(self.p,(x,y,x+w,y+h))
@@ -129,7 +130,7 @@ class App:
         self.box(24,586,168,1,LINE,0)
         self.text(26,614,"v"+up.VERSION,14,LIGHT,True,font="Segoe UI")
         self.text(191,614,"Windows x64",12,MUTED,anchor="e")
-        self.text(250,48,PAGES[self.page],26,LIGHT,True)
+        self.text(250,48,"选择模型来源" if self.page==1 and not self.verified else PAGES[self.page],26,LIGHT,True)
         self.text(964,48,"SKYNIZZ    /    v1.3.0",13,MUTED,True,"e","Segoe UI")
         [self.home,self.models,self.settings][self.page]()
         self.box(250,577,716,1,LINE,0)
@@ -153,30 +154,36 @@ class App:
         self.button(810,298,132,"更换游戏" if self.game else "选择游戏",self.choose,not self.game,icon="\ue8b7")
         installed=bool(self.game and (self.game.parent/engine.MARKER).is_file())
         for x,title,value,icon,ok in [
-            (250,"模型状态",self.modelver+"  ·  签名有效" if self.verified else "等待校验","\ue9d9",self.verified),
+            (250,"模型状态",self.modelver+"  ·  签名有效" if self.verified else "点击选择模型来源  →","\ue9d9",self.verified),
             (618,"安装记录","已登记" if installed else "未登记" if self.game else "尚未选择游戏","\ue896",installed)]:
             self.box(x,396,348,90,border=LINE)
             self.symbol(x+32,440,icon,23,MINT if ok else MUTED)
             self.text(x+60,423,title,13,MUTED)
             self.text(x+60,455,value,16,MINT if ok else LIGHT,True)
+        self.hot(250,396,348,90,lambda:self.switch(1))
         self.button(250,512,145,"检测依赖",self.check)
         self.button(408,512,125,"卸载",self.remove,disabled=not installed)
-        self.button(752,512,214,"更新安装" if installed else "安装到游戏",self.apply,True,not self.game,"\ue896")
+        if not self.verified and not self.busy:
+            self.button(752,512,214,"选择模型来源",lambda:self.switch(1),True)
+        else:self.button(752,512,214,"更新安装" if installed else "安装到游戏",self.apply,True,not self.game,"\ue896")
     def models(self):
         self.box(250,88,716,174,border=LINE)
         self.symbol(294,135,"\ue73e" if self.verified else "\ue9d9",31,MINT)
-        self.text(330,123,"已验证 NVIDIA 签名" if self.verified else "检查本地模型",20,LIGHT,True)
+        self.text(330,123,"已验证 NVIDIA 签名" if self.verified else "第 1 步  ·  选择获取方式",20,LIGHT,True)
         self.text(330,155,"nvngx_dlssnr.dll   ·   "+(self.modelver or "需要 x64 神经渲染模型"),14,MUTED)
-        self.button(276,194,160,"自动查找",self.auto,True,icon="\ue721")
+        self.button(276,194,160,"本机自动查找",self.auto,False,icon="\ue721")
         self.button(450,194,144,"选择 DLL",self.pickmodel)
         self.button(607,194,151,"导入缓存",self.cache)
-        self.button(772,194,164,"获取模型 ↗",self.obtain)
+        self.button(772,194,164,"从 RHI 下载",self.obtain,True)
         self.box(250,284,716,268,border=LINE)
         self.text(276,317,"模型位置",16,LIGHT,True)
         self.text(276,368,self.short(str(self.model or self.chosen or "优先检查游戏目录和本机 RHI 缓存").replace(os.environ["LOCALAPPDATA"],"%LOCALAPPDATA%"),82),14,MUTED,width=653)
         self.box(276,404,660,1,LINE,0)
-        self.text(276,438,"仅使用有权使用的 NVIDIA 原始模型。",15,LIGHT,True)
-        self.text(276,484,"缺少文件时，点「获取模型」打开 RHI 社区镜像，下载 310.9.16-nvidia 原版 ZIP，再点「导入缓存」。已有模型可直接选择 DLL。请勿用光线重建库或转发库替代。",14,MUTED,width=640)
+        self.text(276,438,"RHI 社区镜像   /   310.9.16 NVIDIA 原版   /   176.1 MiB",15,LIGHT,True)
+        self.text(276,484,"没有文件？点击「从 RHI 下载」并确认来源。程序会自动下载、解压、核对 SHA-256 与 NVIDIA 签名，验证通过后存入缓存。模型属于 NVIDIA，未随开源程序分发。",14,MUTED,width=640)
+        if self.progress and not self.release:self.box(276,527,660*self.progress,4,MINT,2)
+        if self.verified:self.button(766,296,175,"下一步 · 安装管理",lambda:self.switch(0),True)
+        else:self.button(766,296,175,"查看来源 ↗",lambda:webbrowser.open(model.PAGE))
     def settings(self):
         self.box(250,88,716,240,border=LINE)
         self.text(276,123,"软件更新",18,LIGHT,True)
@@ -186,7 +193,7 @@ class App:
         self.button(440,232,174,"下载 "+self.release[0] if self.release else "下载最新版",self.save,disabled=not self.release)
         self.button(763,232,175,"查看发行说明",lambda:webbrowser.open(up.HOME+"/releases"))
         self.text(276,301,"仅在手动检查时访问 GitHub。下载后验证 SHA-256，不自动启动。",13,MUTED)
-        if self.progress:self.box(254,325,708*self.progress,3,MINT,1)
+        if self.progress and self.release:self.box(254,325,708*self.progress,3,MINT,1)
         self.box(250,347,716,104,border=LINE)
         self.text(276,380,"记住游戏路径",16,LIGHT,True)
         self.text(276,415,"仅保存在当前 Windows 用户的本地配置中。",14,MUTED)
@@ -223,12 +230,14 @@ class App:
             action,done,data=self.q.get_nowait()
             if action=="progress":
                 self.progress=data
-                self.busy=f"正在下载   {data:.0%}"
+                self.busy=f"正在下载   {data:.0%}" if data<1 else "下载完成，正在校验文件…"
             else:
                 self.progress=0
                 self.busy=""
                 self.error=action=="fail"
-                if self.error:self.status=data
+                if self.error:
+                    self.status=data
+                    if not self.verified and ("模型" in data or "nvngx_dlssnr" in data):self.page=1
                 else:done(data)
             self.draw()
         self.root.after(80,self.tick)
@@ -246,14 +255,27 @@ class App:
         self.chosen=None
         self.check()
     def obtain(self):
-        if messagebox.askokcancel("获取 NVIDIA 模型","即将打开 GitHub 上的 RHI 社区镜像，非 NVIDIA 官网。\n请确认你有权使用该模型。\n\n下载 nvngx_dlssnr_310.9.16-nvidia.zip 后，点击「导入缓存」选择原始 ZIP，无需解压。"):
-            webbrowser.open(model.PAGE)
+        if not messagebox.askokcancel("第 2 步 · 确认下载来源",
+            "来源    GitHub / RankFTW / rhi-repo\n版本    310.9.16-nvidia（176.1 MiB）\n\n这是第三方社区镜像，模型为 NVIDIA 专有文件。仅在有权使用时继续。\n\n点击确定，自动下载、验证并导入本机 RHI 缓存。不会覆盖不同的同名模型。",default="cancel"):return
+        self.release=None
+        def done(data):
+            self.chosen=data[0]
+            self.checked(data)
+            self.status="模型已就绪，请点击「下一步 · 安装管理」。\n"+str(data[0])+"\nSHA-256  "+data[1]
+        last=-1
+        def update(n):
+            nonlocal last
+            if int(n*100)>last:
+                last=int(n*100)
+                self.q.put(("progress",None,n))
+        self.run("正在连接 GitHub 上的 RHI 镜像…",lambda:model.acquire(update),done)
     def cache(self):
         path=filedialog.askopenfilename(title="导入 RHI 缓存",filetypes=[("模型或压缩包","*.zip *.dll")])
         if not path:return
         self.verified=False
         self.model=None
         self.modelver=""
+        self.release=None
         def done(data):
             self.chosen=data[0]
             self.checked(data)

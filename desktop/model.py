@@ -35,3 +35,63 @@ def import_model(file):
         else:tmp.rename(target)
         return target,digest,".".join(map(str,version))
 
+
+URL=PAGE.replace("/tag/","/download/")+"/nvngx_dlssnr_310.9.16-nvidia.zip"
+SIZE=184678049
+
+def acquire(progress):
+    import updates
+    import urllib.request as http
+    import concurrent.futures as futures
+    import threading
+    import time
+    class NoRange(Exception):pass
+    with tempfile.TemporaryDirectory(prefix="OptiScaler-") as folder:
+        path=Path(folder)/"310.9.16.zip"
+        block=4*1024**2
+        count=(SIZE+block-1)//block
+        sizes=[0]*count
+        lock=threading.Lock()
+        stop=threading.Event()
+        def part(i):
+            start=i*block
+            end=min(SIZE,start+block)-1
+            for attempt in range(4):
+                if stop.is_set():return
+                pos=start+sizes[i]
+                req=http.Request(URL,headers={"Range":f"bytes={pos}-{end}","User-Agent":"OptiScaler-CN/"+updates.VERSION})
+                try:
+                    with http.build_opener(updates.GitHubRedirect()).open(req,timeout=35) as f:
+                        if f.status==200:raise NoRange()
+                        if f.status!=206 or f.headers.get("Content-Range")!=f"bytes {pos}-{end}/{SIZE}":
+                            raise ValueError("服务器返回了错误的下载区间")
+                        with path.open("r+b") as out:
+                            out.seek(pos)
+                            while pos<=end:
+                                if stop.is_set():return
+                                data=f.read(min(131072,end+1-pos))
+                                if not data:raise IOError("下载中断")
+                                out.write(data)
+                                pos+=len(data)
+                                with lock:
+                                    sizes[i]+=len(data)
+                                    progress(sum(sizes)/SIZE)
+                    return
+                except NoRange:
+                    stop.set()
+                    raise
+                except OSError as exc:
+                    if attempt==3:
+                        stop.set()
+                        raise ValueError("连接 GitHub 失败，请稍后重试或导入本地 ZIP") from exc
+                    time.sleep(2**attempt)
+        try:
+            with path.open("xb") as out:out.truncate(SIZE)
+            with futures.ThreadPoolExecutor(max_workers=6) as pool:
+                for result in futures.as_completed([pool.submit(part,i) for i in range(count)]):
+                    result.result()
+        except NoRange:
+            path.unlink()
+            updates.download(("310.9.16",URL,SIZE,ZIP_SHA),path,progress)
+        return import_model(path)
+

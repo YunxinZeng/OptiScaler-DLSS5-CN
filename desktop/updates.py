@@ -10,7 +10,7 @@ from urllib.parse import urlsplit
 from urllib.error import HTTPError
 
 REPO = "YunxinZeng/OptiScaler-DLSS5-CN"
-VERSION = "1.3.0.1"
+VERSION = "1.3.0.2"
 HOME = "https://github.com/" + REPO
 LATEST = "https://api.github.com/repos/" + REPO + "/releases/latest"
 ASSET = "OptiScaler-CN-x64.exe"
